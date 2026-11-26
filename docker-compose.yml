@@ -1,0 +1,127 @@
+# ==============================================================================
+# WMS 本地开发基础设施：MySQL 8.0 + Redis 7.4 + RabbitMQ 3.13(带管理后台)
+#
+# 【常用命令】在本文件所在目录执行
+#   docker compose up -d              # 后台启动；首次启动自动导入 ./sql/*.sql
+#   docker compose ps                 # 查看三个服务的健康状态
+#   docker compose logs -f mysql      # 查看 MySQL 日志（首次导数据会慢一点）
+#   docker compose down               # 停止并移除容器，数据保留在数据卷里
+#   docker compose down -v            # 停止并删除数据卷！！数据全丢，下次重建库
+#
+# 【配置】所有变量都写了默认值，不创建 .env 也能直接 up -d。
+#   要改密码/端口：cp .env.example .env，然后编辑 .env（.env 已被 git 忽略）。
+#
+# 【连接方式】
+#   - 后端跑在宿主机（IDEA 里启动）：用 localhost + 下面映射的宿主机端口
+#   - 后端以后也放进容器：用服务名 mysql / redis / rabbitmq + 容器内端口
+#     3306 / 6379 / 5672（不要用 localhost，容器里的 localhost 是自己）
+#
+# 【镜像版本全部固定 tag】，避免某天 latest 升级导致环境不可复现。
+# ==============================================================================
+
+name: wms-infra
+
+services:
+  # ----------------------------------------------------------------------------
+  # MySQL 8.0：库名/默认密码按若依习惯设置，请与 application-druid.yml 核对
+  # ----------------------------------------------------------------------------
+  mysql:
+    image: mysql:8.0
+    container_name: wms-mysql
+    restart: unless-stopped
+    hostname: wms-mysql
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-password}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-ry-vue}
+      MYSQL_ROOT_HOST: "%"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+      - --max_connections=500
+      # 必须在数据卷首次初始化时就定好，之后不能改；让表名大小写不敏感，贴合 Windows 开发习惯
+      - --lower_case_table_names=1
+      # 去掉 ONLY_FULL_GROUP_BY / NO_ZERO_DATE，兼容若依及后续 WMS 里的老式统计 SQL
+      - --sql_mode=STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 仅当数据卷是空的时候执行：按文件名顺序导入 quartz.sql、ry_20261117.sql
+      # 两个脚本只有建表语句没有 CREATE DATABASE，官方镜像会以 MYSQL_DATABASE 为默认库执行
+      # 不需要自动建表就把下面这一行注释掉
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    networks:
+      - wms-net
+
+  # ----------------------------------------------------------------------------
+  # Redis 7.4：默认无密码，与 application.yml 中 spring.data.redis.password 空值对齐
+  # 需要开密码：在 command 末尾加 --requirepass 你的密码，并同步改 application.yml
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7.4-alpine
+    container_name: wms-redis
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks:
+      - wms-net
+
+  # ----------------------------------------------------------------------------
+  # RabbitMQ 3.13：management 标签自带 Web 管理后台 http://localhost:15672
+  # 不能用默认 guest/guest：RabbitMQ 限制 guest 只能从 localhost 登录，
+  # 经 Docker 端口映射后来源 IP 不是回环地址，会被拒绝，所以这里自定义账号
+  # ----------------------------------------------------------------------------
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: wms-rabbitmq
+    restart: unless-stopped
+    # 节点名与 hostname 绑定，固定住，容器重建后才不会出现 node name mismatch
+    hostname: wms-rabbitmq
+    environment:
+      TZ: Asia/Shanghai
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-wms}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-wms_dev_123}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${RABBITMQ_AMQP_PORT:-5672}:5672"      # AMQP 协议端口
+      - "${BIND_ADDR:-127.0.0.1}:${RABBITMQ_MGMT_PORT:-15672}:15672"    # Web 管理后台
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 40s
+    networks:
+      - wms-net
+
+# 具名数据卷：数据存在 Docker 管理区，不在项目目录里，down 之后不会丢
+volumes:
+  mysql-data:
+  redis-data:
+  rabbitmq-data:
+
+# 固定网络名，以后后端容器化时可以在另一个 compose 里 external: true 指向 wms-net
+networks:
+  wms-net:
+    name: wms-net
+    driver: bridge
