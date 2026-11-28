@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsPickTaskMapper">
+
+    <resultMap id="WmsPickTaskResult" type="com.ruoyi.wms.domain.WmsPickTask">
+        <id property="id" column="id"/>
+        <result property="taskNo" column="task_no"/>
+        <result property="waveNo" column="wave_no"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="detailId" column="detail_id"/>
+        <result property="itemId" column="item_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="locationCode" column="location_code"/>
+        <result property="pickQty" column="pick_qty"/>
+        <result property="pickedQty" column="picked_qty"/>
+        <result property="pickUser" column="pick_user"/>
+        <result property="sortNo" column="sort_no"/>
+        <result property="status" column="status"/>
+        <result property="finishTime" column="finish_time"/>
+    </resultMap>
+
+    <sql id="selectPickTaskVo">
+        SELECT id, task_no, wave_no, order_no, detail_id, item_id, batch_no, location_code,
+               pick_qty, picked_qty, pick_user, sort_no, status, finish_time
+        FROM wms_pick_task
+    </sql>
+
+    <insert id="insertTask" parameterType="com.ruoyi.wms.domain.WmsPickTask"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_pick_task (
+            task_no, wave_no, order_no, detail_id, item_id, batch_no, location_code,
+            pick_qty, picked_qty, pick_user, sort_no, status
+        ) VALUES (
+            #{taskNo}, #{waveNo}, #{orderNo}, #{detailId}, #{itemId}, #{batchNo}, #{locationCode},
+            #{pickQty}, #{pickedQty}, #{pickUser}, #{sortNo}, #{status}
+        )
+    </insert>
+
+    <select id="selectTaskById" parameterType="java.lang.Long" resultMap="WmsPickTaskResult">
+        <include refid="selectPickTaskVo"/>
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectPickTaskList" parameterType="com.ruoyi.wms.domain.WmsPickTask"
+            resultMap="WmsPickTaskResult">
+        <include refid="selectPickTaskVo"/>
+        <where>
+            <if test="taskNo != null and taskNo != ''">
+                AND task_no LIKE CONCAT('%', #{taskNo}, '%')
+            </if>
+            <if test="waveNo != null and waveNo != ''">AND wave_no = #{waveNo}</if>
+            <if test="orderNo != null and orderNo != ''">AND order_no = #{orderNo}</if>
+            <if test="itemId != null">AND item_id = #{itemId}</if>
+            <if test="pickUser != null and pickUser != ''">AND pick_user = #{pickUser}</if>
+            <if test="status != null">AND status = #{status}</if>
+        </where>
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectByOrderNo" resultMap="WmsPickTaskResult">
+        <include refid="selectPickTaskVo"/>
+        WHERE order_no = #{orderNo}
+        ORDER BY sort_no ASC, id ASC
+    </select>
+
+    <select id="selectByWaveNo" resultMap="WmsPickTaskResult">
+        <include refid="selectPickTaskVo"/>
+        WHERE wave_no = #{waveNo}
+        ORDER BY sort_no ASC, id ASC
+    </select>
+
+    <select id="selectByNoForUpdate" resultMap="WmsPickTaskResult">
+        <include refid="selectPickTaskVo"/>
+        WHERE task_no = #{taskNo}
+        FOR UPDATE
+    </select>
+
+    <update id="updateWaveNo">
+        UPDATE wms_pick_task
+        SET wave_no = #{waveNo}
+        WHERE task_no = #{taskNo} AND wave_no IS NULL
+    </update>
+
+    <update id="cancelPendingByOrder">
+        UPDATE wms_pick_task
+        SET status = 4
+        WHERE order_no = #{orderNo} AND status IN (1, 2)
+    </update>
+
+    <select id="countUnwavedByOrder" resultType="Integer">
+        SELECT COUNT(1)
+        FROM wms_pick_task
+        WHERE order_no = #{orderNo} AND wave_no IS NULL AND status != 4
+    </select>
+
+    <update id="assignWaveByOrder">
+        UPDATE wms_pick_task
+        SET wave_no = #{waveNo}
+        WHERE order_no = #{orderNo} AND wave_no IS NULL AND status != 4
+    </update>
+
+    <update id="startTask">
+        UPDATE wms_pick_task
+        SET status = 2, pick_user = #{pickUser}
+        WHERE task_no = #{taskNo} AND status = 1
+    </update>
+
+    <update id="completeTask">
+        UPDATE wms_pick_task
+        SET status = 3, picked_qty = #{pickedQty}, finish_time = #{finishTime}
+        WHERE task_no = #{taskNo} AND status = 2
+    </update>
+
+    <select id="countUnfinishedByOrder" resultType="Integer">
+        SELECT COUNT(1)
+        FROM wms_pick_task
+        WHERE order_no = #{orderNo} AND status IN (1, 2)
+    </select>
+
+    <select id="countUnfinishedByWave" resultType="Integer">
+        SELECT COUNT(1)
+        FROM wms_pick_task
+        WHERE wave_no = #{waveNo} AND status IN (1, 2)
+    </select>
+
+    <select id="sumCompletedQtyByOrder" resultType="Integer">
+        SELECT COALESCE(SUM(pick_qty), 0)
+        FROM wms_pick_task
+        WHERE order_no = #{orderNo} AND status = 3
+    </select>
+</mapper>

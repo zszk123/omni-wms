@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsAsnMapper">
+
+    <resultMap id="WmsAsnResult" type="com.ruoyi.wms.domain.WmsAsn">
+        <id property="id" column="id"/>
+        <result property="asnNo" column="asn_no"/>
+        <result property="supplierId" column="supplier_id"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="expectArrive" column="expect_arrive"/>
+        <result property="status" column="status"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectAsnVo">
+        SELECT id, asn_no, supplier_id, warehouse_id, expect_arrive, status,
+               create_by, create_time, update_time
+        FROM wms_asn
+    </sql>
+
+    <insert id="insertAsn" parameterType="com.ruoyi.wms.domain.WmsAsn"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_asn (
+            asn_no, supplier_id, warehouse_id, expect_arrive, status, create_by
+        ) VALUES (
+            #{asnNo}, #{supplierId}, #{warehouseId}, #{expectArrive}, #{status}, #{createBy}
+        )
+    </insert>
+
+    <select id="selectAsnById" parameterType="java.lang.Long" resultMap="WmsAsnResult">
+        <include refid="selectAsnVo"/>
+        WHERE id = #{id} AND del_flag = '0'
+    </select>
+
+    <select id="selectAsnList" parameterType="com.ruoyi.wms.domain.WmsAsn" resultMap="WmsAsnResult">
+        <include refid="selectAsnVo"/>
+        <where>
+            AND del_flag = '0'
+            <if test="asnNo != null and asnNo != ''">
+                AND asn_no LIKE CONCAT('%', #{asnNo}, '%')
+            </if>
+            <if test="supplierId != null">AND supplier_id = #{supplierId}</if>
+            <if test="warehouseId != null">AND warehouse_id = #{warehouseId}</if>
+            <if test="status != null">AND status = #{status}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectByNoForUpdate" resultMap="WmsAsnResult">
+        <include refid="selectAsnVo"/>
+        WHERE asn_no = #{asnNo} AND del_flag = '0'
+        FOR UPDATE
+    </select>
+
+    <update id="updateAsnStatus">
+        UPDATE wms_asn SET status = #{status}
+        WHERE asn_no = #{asnNo} AND del_flag = '0'
+    </update>
+</mapper>

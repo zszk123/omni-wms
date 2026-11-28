@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsAsnDetailMapper">
+
+    <resultMap id="WmsAsnDetailResult" type="com.ruoyi.wms.domain.WmsAsnDetail">
+        <id property="id" column="id"/>
+        <result property="asnNo" column="asn_no"/>
+        <result property="itemId" column="item_id"/>
+        <result property="expectQty" column="expect_qty"/>
+        <result property="batchNo" column="batch_no"/>
+    </resultMap>
+
+    <insert id="insertBatch">
+        INSERT INTO wms_asn_detail (asn_no, item_id, expect_qty, batch_no)
+        VALUES
+        <foreach collection="details" item="detail" separator=",">
+            (#{detail.asnNo}, #{detail.itemId}, #{detail.expectQty}, #{detail.batchNo})
+        </foreach>
+    </insert>
+
+    <select id="selectByAsnNo" resultMap="WmsAsnDetailResult">
+        SELECT id, asn_no, item_id, expect_qty, batch_no
+        FROM wms_asn_detail
+        WHERE asn_no = #{asnNo}
+        ORDER BY id ASC
+    </select>
+</mapper>

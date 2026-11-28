@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsReceiveMapper">
+
+    <resultMap id="WmsReceiveResult" type="com.ruoyi.wms.domain.WmsReceive">
+        <id property="id" column="id"/>
+        <result property="receiveNo" column="receive_no"/>
+        <result property="asnNo" column="asn_no"/>
+        <result property="supplierId" column="supplier_id"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="receiveTime" column="receive_time"/>
+        <result property="totalQty" column="total_qty"/>
+        <result property="status" column="status"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectReceiveVo">
+        SELECT id, receive_no, asn_no, supplier_id, warehouse_id, receive_time,
+               total_qty, status, create_by, create_time, update_time
+        FROM wms_receive
+    </sql>
+
+    <insert id="insertReceive" parameterType="com.ruoyi.wms.domain.WmsReceive"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_receive (
+            receive_no, asn_no, supplier_id, warehouse_id, receive_time,
+            total_qty, status, create_by
+        ) VALUES (
+            #{receiveNo}, #{asnNo}, #{supplierId}, #{warehouseId}, #{receiveTime},
+            #{totalQty}, #{status}, #{createBy}
+        )
+    </insert>
+
+    <select id="selectReceiveById" parameterType="java.lang.Long" resultMap="WmsReceiveResult">
+        <include refid="selectReceiveVo"/>
+        WHERE id = #{id} AND del_flag = '0'
+    </select>
+
+    <select id="selectReceiveList" parameterType="com.ruoyi.wms.domain.WmsReceive" resultMap="WmsReceiveResult">
+        <include refid="selectReceiveVo"/>
+        <where>
+            AND del_flag = '0'
+            <if test="receiveNo != null and receiveNo != ''">
+                AND receive_no LIKE CONCAT('%', #{receiveNo}, '%')
+            </if>
+            <if test="asnNo != null and asnNo != ''">
+                AND asn_no LIKE CONCAT('%', #{asnNo}, '%')
+            </if>
+            <if test="warehouseId != null">AND warehouse_id = #{warehouseId}</if>
+            <if test="status != null">AND status = #{status}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectByNoForUpdate" resultMap="WmsReceiveResult">
+        <include refid="selectReceiveVo"/>
+        WHERE receive_no = #{receiveNo} AND del_flag = '0'
+        FOR UPDATE
+    </select>
+
+    <update id="updateReceiveStatus">
+        UPDATE wms_receive SET status = #{status}
+        WHERE receive_no = #{receiveNo} AND del_flag = '0'
+    </update>
+</mapper>

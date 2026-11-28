@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsShipMapper">
+
+    <resultMap id="WmsShipResult" type="com.ruoyi.wms.domain.WmsShip">
+        <id property="id" column="id"/>
+        <result property="shipNo" column="ship_no"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="carrier" column="carrier"/>
+        <result property="trackingNo" column="tracking_no"/>
+        <result property="weight" column="weight"/>
+        <result property="shipTime" column="ship_time"/>
+    </resultMap>
+
+    <sql id="selectShipVo">
+        SELECT id, ship_no, order_no, carrier, tracking_no, weight, ship_time
+        FROM wms_ship
+    </sql>
+
+    <insert id="insertShip" parameterType="com.ruoyi.wms.domain.WmsShip"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_ship (ship_no, order_no, carrier, tracking_no, weight, ship_time)
+        VALUES (#{shipNo}, #{orderNo}, #{carrier}, #{trackingNo}, #{weight}, #{shipTime})
+    </insert>
+
+    <select id="selectShipById" parameterType="java.lang.Long" resultMap="WmsShipResult">
+        <include refid="selectShipVo"/>
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectShipList" parameterType="com.ruoyi.wms.domain.WmsShip"
+            resultMap="WmsShipResult">
+        <include refid="selectShipVo"/>
+        <where>
+            <if test="shipNo != null and shipNo != ''">
+                AND ship_no LIKE CONCAT('%', #{shipNo}, '%')
+            </if>
+            <if test="orderNo != null and orderNo != ''">AND order_no = #{orderNo}</if>
+            <if test="carrier != null and carrier != ''">
+                AND carrier LIKE CONCAT('%', #{carrier}, '%')
+            </if>
+            <if test="trackingNo != null and trackingNo != ''">
+                AND tracking_no LIKE CONCAT('%', #{trackingNo}, '%')
+            </if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectByTrackingNo" resultMap="WmsShipResult">
+        <include refid="selectShipVo"/>
+        WHERE tracking_no = #{trackingNo}
+        LIMIT 1
+    </select>
+</mapper>

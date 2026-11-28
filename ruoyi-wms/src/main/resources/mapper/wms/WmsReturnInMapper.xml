@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsReturnInMapper">
+
+    <resultMap id="WmsReturnInResult" type="com.ruoyi.wms.domain.WmsReturnIn">
+        <id property="id" column="id"/>
+        <result property="returnNo" column="return_no"/>
+        <result property="trackingNo" column="tracking_no"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="sourceOrder" column="source_order"/>
+        <result property="itemId" column="item_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="qty" column="qty"/>
+        <result property="grade" column="grade"/>
+        <result property="returnReason" column="return_reason"/>
+        <result property="remark" column="remark"/>
+        <result property="status" column="status"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectReturnInVo">
+        SELECT id, return_no, tracking_no, warehouse_id, source_order, item_id, batch_no,
+               qty, grade, return_reason, remark, status, create_by, create_time, update_time
+        FROM wms_return_in
+    </sql>
+
+    <insert id="insertReturnIn" parameterType="com.ruoyi.wms.domain.WmsReturnIn"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_return_in (
+            return_no, tracking_no, warehouse_id, source_order, item_id, batch_no,
+            qty, grade, return_reason, remark, status, create_by, create_time
+        ) VALUES (
+            #{returnNo}, #{trackingNo}, #{warehouseId}, #{sourceOrder}, #{itemId}, #{batchNo},
+            #{qty}, #{grade}, #{returnReason}, #{remark}, #{status}, #{createBy}, #{createTime}
+        )
+    </insert>
+
+    <select id="selectReturnInById" parameterType="java.lang.Long" resultMap="WmsReturnInResult">
+        <include refid="selectReturnInVo"/>
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectReturnInList" parameterType="com.ruoyi.wms.domain.WmsReturnIn"
+            resultMap="WmsReturnInResult">
+        <include refid="selectReturnInVo"/>
+        <where>
+            <if test="returnNo != null and returnNo != ''">
+                AND return_no LIKE CONCAT('%', #{returnNo}, '%')
+            </if>
+            <if test="trackingNo != null and trackingNo != ''">
+                AND tracking_no LIKE CONCAT('%', #{trackingNo}, '%')
+            </if>
+            <if test="warehouseId != null">AND warehouse_id = #{warehouseId}</if>
+            <if test="sourceOrder != null and sourceOrder != ''">AND source_order = #{sourceOrder}</if>
+            <if test="itemId != null">AND item_id = #{itemId}</if>
+            <if test="status != null">AND status = #{status}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectByNoForUpdate" resultMap="WmsReturnInResult">
+        <include refid="selectReturnInVo"/>
+        WHERE return_no = #{returnNo}
+        FOR UPDATE
+    </select>
+
+    <update id="updateInspectResult">
+        UPDATE wms_return_in
+        SET grade = #{grade}, remark = #{remark}, status = #{status}
+        WHERE return_no = #{returnNo} AND status = 1
+    </update>
+
+    <update id="updateStatus">
+        UPDATE wms_return_in
+        SET status = #{status}
+        WHERE return_no = #{returnNo}
+    </update>
+</mapper>

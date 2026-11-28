@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsOutOrderMapper">
+
+    <resultMap id="WmsOutOrderResult" type="com.ruoyi.wms.domain.WmsOutOrder">
+        <id property="id" column="id"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="extOrderNo" column="ext_order_no"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="receiverName" column="receiver_name"/>
+        <result property="receiverPhone" column="receiver_phone"/>
+        <result property="receiverAddress" column="receiver_address"/>
+        <result property="priority" column="priority"/>
+        <result property="expectShipDate" column="expect_ship_date"/>
+        <result property="status" column="status"/>
+        <result property="shortageFlag" column="shortage_flag"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectOutOrderVo">
+        SELECT id, order_no, ext_order_no, warehouse_id, receiver_name, receiver_phone,
+               receiver_address, priority, expect_ship_date, status, shortage_flag,
+               create_by, create_time, update_time
+        FROM wms_out_order
+    </sql>
+
+    <insert id="insertOrder" parameterType="com.ruoyi.wms.domain.WmsOutOrder"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_out_order (
+            order_no, ext_order_no, warehouse_id, receiver_name, receiver_phone,
+            receiver_address, priority, expect_ship_date, status, shortage_flag, create_by
+        ) VALUES (
+            #{orderNo}, #{extOrderNo}, #{warehouseId}, #{receiverName}, #{receiverPhone},
+            #{receiverAddress}, #{priority}, #{expectShipDate}, #{status}, #{shortageFlag}, #{createBy}
+        )
+    </insert>
+
+    <select id="selectOrderById" parameterType="java.lang.Long" resultMap="WmsOutOrderResult">
+        <include refid="selectOutOrderVo"/>
+        WHERE id = #{id} AND del_flag = '0'
+    </select>
+
+    <select id="selectOrderList" parameterType="com.ruoyi.wms.domain.WmsOutOrder"
+            resultMap="WmsOutOrderResult">
+        <include refid="selectOutOrderVo"/>
+        <where>
+            del_flag = '0'
+            <if test="orderNo != null and orderNo != ''">
+                AND order_no LIKE CONCAT('%', #{orderNo}, '%')
+            </if>
+            <if test="extOrderNo != null and extOrderNo != ''">
+                AND ext_order_no LIKE CONCAT('%', #{extOrderNo}, '%')
+            </if>
+            <if test="warehouseId != null">AND warehouse_id = #{warehouseId}</if>
+            <if test="status != null">AND status = #{status}</if>
+            <if test="shortageFlag != null">AND shortage_flag = #{shortageFlag}</if>
+        </where>
+        ORDER BY priority DESC, id DESC
+    </select>
+
+    <select id="selectByNoForUpdate" resultMap="WmsOutOrderResult">
+        <include refid="selectOutOrderVo"/>
+        WHERE order_no = #{orderNo} AND del_flag = '0'
+        FOR UPDATE
+    </select>
+
+    <select id="selectOrderByNo" resultMap="WmsOutOrderResult">
+        <include refid="selectOutOrderVo"/>
+        WHERE order_no = #{orderNo} AND del_flag = '0'
+    </select>
+
+    <update id="updateStatus">
+        UPDATE wms_out_order
+        SET status = #{status}
+        WHERE order_no = #{orderNo} AND del_flag = '0'
+    </update>
+
+    <update id="updateShortageFlag">
+        UPDATE wms_out_order
+        SET shortage_flag = #{shortageFlag}
+        WHERE order_no = #{orderNo} AND del_flag = '0'
+    </update>
+</mapper>

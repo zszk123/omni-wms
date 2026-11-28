@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsOutOrderDetailMapper">
+
+    <resultMap id="WmsOutOrderDetailResult" type="com.ruoyi.wms.domain.WmsOutOrderDetail">
+        <id property="id" column="id"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="itemId" column="item_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="orderQty" column="order_qty"/>
+    </resultMap>
+
+    <insert id="insertDetail" parameterType="com.ruoyi.wms.domain.WmsOutOrderDetail"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_out_order_detail (order_no, item_id, batch_no, order_qty)
+        VALUES (#{orderNo}, #{itemId}, #{batchNo}, #{orderQty})
+    </insert>
+
+    <select id="selectByOrderNo" resultMap="WmsOutOrderDetailResult">
+        SELECT id, order_no, item_id, batch_no, order_qty
+        FROM wms_out_order_detail
+        WHERE order_no = #{orderNo}
+        ORDER BY id ASC
+    </select>
+</mapper>

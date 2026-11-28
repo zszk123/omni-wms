@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsStockLogMapper">
+
+    <resultMap id="WmsStockLogResult" type="com.ruoyi.wms.domain.WmsStockLog">
+        <id property="id" column="id"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="locationCode" column="location_code"/>
+        <result property="itemId" column="item_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="changeType" column="change_type"/>
+        <result property="changeQty" column="change_qty"/>
+        <result property="beforeQty" column="before_qty"/>
+        <result property="afterQty" column="after_qty"/>
+        <result property="bizNo" column="biz_no"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <sql id="selectStockLogVo">
+        SELECT id, warehouse_id, location_code, item_id, batch_no, change_type,
+               change_qty, before_qty, after_qty, biz_no, create_by, create_time
+        FROM wms_stock_log
+    </sql>
+
+    <select id="selectStockLogList" parameterType="com.ruoyi.wms.domain.WmsStockLog"
+            resultMap="WmsStockLogResult">
+        <include refid="selectStockLogVo"/>
+        <where>
+            <if test="warehouseId != null">AND warehouse_id = #{warehouseId}</if>
+            <if test="locationCode != null and locationCode != ''">
+                AND location_code LIKE CONCAT('%', #{locationCode}, '%')
+            </if>
+            <if test="itemId != null">AND item_id = #{itemId}</if>
+            <if test="batchNo != null">AND batch_no = #{batchNo}</if>
+            <if test="changeType != null">AND change_type = #{changeType}</if>
+            <if test="bizNo != null and bizNo != ''">AND biz_no = #{bizNo}</if>
+            <if test="createBy != null and createBy != ''">AND create_by = #{createBy}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <insert id="insertStockLog" parameterType="com.ruoyi.wms.domain.WmsStockLog"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_stock_log (
+            warehouse_id, location_code, item_id, batch_no, change_type, change_qty,
+            before_qty, after_qty, biz_no, create_by
+        ) VALUES (
+            #{warehouseId}, #{locationCode}, #{itemId}, #{batchNo}, #{changeType}, #{changeQty},
+            #{beforeQty}, #{afterQty}, #{bizNo}, #{createBy}
+        )
+    </insert>
+</mapper>

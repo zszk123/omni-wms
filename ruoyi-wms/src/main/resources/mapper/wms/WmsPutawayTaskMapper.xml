@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsPutawayTaskMapper">
+
+    <resultMap id="WmsPutawayTaskResult" type="com.ruoyi.wms.domain.WmsPutawayTask">
+        <id property="id" column="id"/>
+        <result property="taskNo" column="task_no"/>
+        <result property="sourceType" column="source_type"/>
+        <result property="sourceNo" column="source_no"/>
+        <result property="itemId" column="item_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="qty" column="qty"/>
+        <result property="recommendLoc" column="recommend_loc"/>
+        <result property="actualLoc" column="actual_loc"/>
+        <result property="assignUser" column="assign_user"/>
+        <result property="status" column="status"/>
+        <result property="finishTime" column="finish_time"/>
+    </resultMap>
+
+    <sql id="selectPutawayTaskVo">
+        SELECT id, task_no, source_type, source_no, item_id, batch_no, qty,
+               recommend_loc, actual_loc, assign_user, status, finish_time
+        FROM wms_putaway_task
+    </sql>
+
+    <insert id="insertTask" parameterType="com.ruoyi.wms.domain.WmsPutawayTask"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_putaway_task (
+            task_no, source_type, source_no, item_id, batch_no, qty,
+            recommend_loc, actual_loc, assign_user, status, finish_time
+        ) VALUES (
+            #{taskNo}, #{sourceType}, #{sourceNo}, #{itemId}, #{batchNo}, #{qty},
+            #{recommendLoc}, #{actualLoc}, #{assignUser}, #{status}, #{finishTime}
+        )
+    </insert>
+
+    <select id="selectPutawayTaskById" parameterType="java.lang.Long" resultMap="WmsPutawayTaskResult">
+        <include refid="selectPutawayTaskVo"/>
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectPutawayTaskList" parameterType="com.ruoyi.wms.domain.WmsPutawayTask"
+            resultMap="WmsPutawayTaskResult">
+        <include refid="selectPutawayTaskVo"/>
+        <where>
+            <if test="taskNo != null and taskNo != ''">
+                AND task_no LIKE CONCAT('%', #{taskNo}, '%')
+            </if>
+            <if test="sourceType != null">AND source_type = #{sourceType}</if>
+            <if test="sourceNo != null and sourceNo != ''">AND source_no = #{sourceNo}</if>
+            <if test="itemId != null">AND item_id = #{itemId}</if>
+            <if test="status != null">AND status = #{status}</if>
+            <if test="assignUser != null and assignUser != ''">AND assign_user = #{assignUser}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <select id="countUnfinishedBySource" resultType="Integer">
+        SELECT COUNT(1)
+        FROM wms_putaway_task
+        WHERE source_type = #{sourceType} AND source_no = #{sourceNo} AND status != 3
+    </select>
+
+    <select id="selectByNoForUpdate" resultMap="WmsPutawayTaskResult">
+        <include refid="selectPutawayTaskVo"/>
+        WHERE task_no = #{taskNo}
+        FOR UPDATE
+    </select>
+
+    <update id="claimTask">
+        UPDATE wms_putaway_task
+        SET assign_user = #{assignUser}, status = 2
+        WHERE task_no = #{taskNo} AND status = 1
+    </update>
+
+    <update id="completeTask">
+        UPDATE wms_putaway_task
+        SET status = 3, actual_loc = #{actualLoc}, finish_time = #{finishTime}
+        WHERE task_no = #{taskNo} AND status = 2 AND assign_user = #{assignUser}
+    </update>
+</mapper>

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsQcRecordMapper">
+
+    <resultMap id="WmsQcRecordResult" type="com.ruoyi.wms.domain.WmsQcRecord">
+        <id property="id" column="id"/>
+        <result property="qcNo" column="qc_no"/>
+        <result property="receiveNo" column="receive_no"/>
+        <result property="itemId" column="item_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="qcQty" column="qc_qty"/>
+        <result property="qualifiedQty" column="qualified_qty"/>
+        <result property="unqualifiedQty" column="unqualified_qty"/>
+        <result property="handleType" column="handle_type"/>
+        <result property="qcUser" column="qc_user"/>
+        <result property="qcTime" column="qc_time"/>
+    </resultMap>
+
+    <sql id="selectQcRecordVo">
+        SELECT id, qc_no, receive_no, item_id, batch_no, qc_qty,
+               qualified_qty, unqualified_qty, handle_type, qc_user, qc_time
+        FROM wms_qc_record
+    </sql>
+
+    <insert id="insertQcRecord" parameterType="com.ruoyi.wms.domain.WmsQcRecord"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_qc_record (
+            qc_no, receive_no, item_id, batch_no, qc_qty,
+            qualified_qty, unqualified_qty, handle_type, qc_user, qc_time
+        ) VALUES (
+            #{qcNo}, #{receiveNo}, #{itemId}, #{batchNo}, #{qcQty},
+            #{qualifiedQty}, #{unqualifiedQty}, #{handleType}, #{qcUser}, #{qcTime}
+        )
+    </insert>
+
+    <select id="selectQcRecordById" parameterType="java.lang.Long" resultMap="WmsQcRecordResult">
+        <include refid="selectQcRecordVo"/>
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectQcRecordList" parameterType="com.ruoyi.wms.domain.WmsQcRecord"
+            resultMap="WmsQcRecordResult">
+        <include refid="selectQcRecordVo"/>
+        <where>
+            <if test="qcNo != null and qcNo != ''">
+                AND qc_no LIKE CONCAT('%', #{qcNo}, '%')
+            </if>
+            <if test="receiveNo != null and receiveNo != ''">
+                AND receive_no LIKE CONCAT('%', #{receiveNo}, '%')
+            </if>
+            <if test="itemId != null">AND item_id = #{itemId}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+</mapper>

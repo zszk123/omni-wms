@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsStockMapper">
+
+    <resultMap id="WmsStockResult" type="com.ruoyi.wms.domain.WmsStock">
+        <id property="id" column="id"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="locationCode" column="location_code"/>
+        <result property="itemId" column="item_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="qty" column="qty"/>
+        <result property="lockedQty" column="locked_qty"/>
+        <result property="availableQty" column="available_qty"/>
+        <result property="stockStatus" column="stock_status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectStockVo">
+        SELECT id, warehouse_id, location_code, item_id, batch_no, qty, locked_qty,
+               available_qty, stock_status, create_time, update_time
+        FROM wms_stock
+    </sql>
+
+    <select id="selectStockById" parameterType="java.lang.Long" resultMap="WmsStockResult">
+        <include refid="selectStockVo"/>
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectStockList" parameterType="com.ruoyi.wms.domain.WmsStock" resultMap="WmsStockResult">
+        <include refid="selectStockVo"/>
+        <where>
+            <if test="warehouseId != null">AND warehouse_id = #{warehouseId}</if>
+            <if test="locationCode != null and locationCode != ''">
+                AND location_code LIKE CONCAT('%', #{locationCode}, '%')
+            </if>
+            <if test="itemId != null">AND item_id = #{itemId}</if>
+            <if test="batchNo != null">AND batch_no = #{batchNo}</if>
+            <if test="stockStatus != null">AND stock_status = #{stockStatus}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <insert id="insertStock" parameterType="com.ruoyi.wms.domain.WmsStock"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_stock (
+            warehouse_id, location_code, item_id, batch_no, qty, locked_qty, stock_status
+        ) VALUES (
+            #{warehouseId}, #{locationCode}, #{itemId}, #{batchNo}, #{qty}, #{lockedQty}, #{stockStatus}
+        )
+    </insert>
+
+    <select id="selectForUpdate" resultMap="WmsStockResult">
+        <include refid="selectStockVo"/>
+        WHERE warehouse_id = #{warehouseId}
+          AND location_code = #{locationCode}
+          AND item_id = #{itemId}
+          AND batch_no = #{batchNo}
+        FOR UPDATE
+    </select>
+
+    <select id="selectAvailableForUpdate" resultMap="WmsStockResult">
+        <include refid="selectStockVo"/>
+        WHERE warehouse_id = #{warehouseId}
+          AND item_id = #{itemId}
+          AND stock_status = 1
+          AND qty - locked_qty &gt; 0
+        <if test="batchNo != null and batchNo != ''">
+          AND batch_no = #{batchNo}
+        </if>
+        ORDER BY id ASC
+        FOR UPDATE
+    </select>
+
+    <update id="increaseQty">
+        UPDATE wms_stock
+        SET qty = qty + #{qty}
+        WHERE id = #{id}
+    </update>
+
+    <update id="increaseLockedQty">
+        UPDATE wms_stock
+        SET locked_qty = locked_qty + #{qty}
+        WHERE id = #{id} AND qty - locked_qty &gt;= #{qty}
+    </update>
+
+    <update id="decreaseLockedQty">
+        UPDATE wms_stock
+        SET locked_qty = locked_qty - #{qty}
+        WHERE id = #{id} AND locked_qty &gt;= #{qty}
+    </update>
+
+    <update id="decreaseShippedQty">
+        UPDATE wms_stock
+        SET qty = qty - #{qty}, locked_qty = locked_qty - #{qty}
+        WHERE id = #{id} AND qty &gt;= #{qty} AND locked_qty &gt;= #{qty}
+    </update>
+</mapper>

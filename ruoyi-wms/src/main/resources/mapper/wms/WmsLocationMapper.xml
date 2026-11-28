@@ -89,4 +89,10 @@
         UPDATE wms_location SET status = #{status}
         WHERE id = #{id} AND del_flag = '0'
     </update>
+
+    <select id="selectEnabledByCode" resultMap="WmsLocationResult">
+        <include refid="selectLocationVo"/>
+        WHERE location_code = #{locationCode} AND status = 1 AND del_flag = '0'
+        LIMIT 1
+    </select>
 </mapper>

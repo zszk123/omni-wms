@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsCheckTaskMapper">
+
+    <resultMap id="WmsCheckTaskResult" type="com.ruoyi.wms.domain.WmsCheckTask">
+        <id property="id" column="id"/>
+        <result property="checkNo" column="check_no"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="checkQty" column="check_qty"/>
+        <result property="actualQty" column="actual_qty"/>
+        <result property="checkUser" column="check_user"/>
+        <result property="status" column="status"/>
+        <result property="remark" column="remark"/>
+        <result property="checkTime" column="check_time"/>
+    </resultMap>
+
+    <sql id="selectCheckTaskVo">
+        SELECT id, check_no, order_no, check_qty, actual_qty, check_user, status, remark, check_time
+        FROM wms_check_task
+    </sql>
+
+    <insert id="insertCheckTask" parameterType="com.ruoyi.wms.domain.WmsCheckTask"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_check_task (check_no, order_no, check_qty, actual_qty, status)
+        VALUES (#{checkNo}, #{orderNo}, #{checkQty}, #{actualQty}, #{status})
+    </insert>
+
+    <select id="selectCheckTaskById" parameterType="java.lang.Long" resultMap="WmsCheckTaskResult">
+        <include refid="selectCheckTaskVo"/>
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectCheckTaskList" parameterType="com.ruoyi.wms.domain.WmsCheckTask"
+            resultMap="WmsCheckTaskResult">
+        <include refid="selectCheckTaskVo"/>
+        <where>
+            <if test="checkNo != null and checkNo != ''">
+                AND check_no LIKE CONCAT('%', #{checkNo}, '%')
+            </if>
+            <if test="orderNo != null and orderNo != ''">AND order_no = #{orderNo}</if>
+            <if test="checkUser != null and checkUser != ''">AND check_user = #{checkUser}</if>
+            <if test="status != null">AND status = #{status}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectByNoForUpdate" resultMap="WmsCheckTaskResult">
+        <include refid="selectCheckTaskVo"/>
+        WHERE check_no = #{checkNo}
+        FOR UPDATE
+    </select>
+
+    <update id="submitCheckTask">
+        UPDATE wms_check_task
+        SET actual_qty = #{actualQty}, check_user = #{checkUser}, status = #{status},
+            remark = #{remark}, check_time = #{checkTime}
+        WHERE check_no = #{checkNo} AND status = 1
+    </update>
+
+    <select id="selectByOrderNo" resultMap="WmsCheckTaskResult">
+        <include refid="selectCheckTaskVo"/>
+        WHERE order_no = #{orderNo}
+        ORDER BY id DESC
+    </select>
+</mapper>
