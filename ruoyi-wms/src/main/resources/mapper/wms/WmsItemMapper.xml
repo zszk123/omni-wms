@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsItemMapper">
+
+    <resultMap id="WmsItemResult" type="com.ruoyi.wms.domain.WmsItem">
+        <id property="id" column="id"/>
+        <result property="itemCode" column="item_code"/>
+        <result property="itemName" column="item_name"/>
+        <result property="styleCode" column="style_code"/>
+        <result property="color" column="color"/>
+        <result property="size" column="size"/>
+        <result property="barcode" column="barcode"/>
+        <result property="batchManaged" column="batch_managed"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectItemVo">
+        SELECT id, item_code, item_name, style_code, color, size, barcode,
+               batch_managed, status, create_time, update_time
+        FROM wms_item
+    </sql>
+
+    <select id="selectItemById" parameterType="java.lang.Long" resultMap="WmsItemResult">
+        <include refid="selectItemVo"/>
+        WHERE id = #{id} AND del_flag = '0'
+    </select>
+
+    <select id="selectItemList" parameterType="com.ruoyi.wms.domain.WmsItem" resultMap="WmsItemResult">
+        <include refid="selectItemVo"/>
+        <where>
+            AND del_flag = '0'
+            <if test="itemCode != null and itemCode != ''">
+                AND item_code LIKE CONCAT('%', #{itemCode}, '%')
+            </if>
+            <if test="itemName != null and itemName != ''">
+                AND item_name LIKE CONCAT('%', #{itemName}, '%')
+            </if>
+            <if test="styleCode != null and styleCode != ''">
+                AND style_code LIKE CONCAT('%', #{styleCode}, '%')
+            </if>
+            <if test="color != null and color != ''">
+                AND color = #{color}
+            </if>
+            <if test="size != null and size != ''">
+                AND size = #{size}
+            </if>
+            <if test="barcode != null and barcode != ''">
+                AND barcode = #{barcode}
+            </if>
+            <if test="batchManaged != null">
+                AND batch_managed = #{batchManaged}
+            </if>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <insert id="insertItem" parameterType="com.ruoyi.wms.domain.WmsItem"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_item (
+            item_code, item_name, style_code, color, size
+            <if test="barcode != null and barcode != ''">, barcode</if>
+            <if test="batchManaged != null">, batch_managed</if>
+            <if test="status != null">, status</if>
+        ) VALUES (
+            #{itemCode}, #{itemName}, #{styleCode}, #{color}, #{size}
+            <if test="barcode != null and barcode != ''">, #{barcode}</if>
+            <if test="batchManaged != null">, #{batchManaged}</if>
+            <if test="status != null">, #{status}</if>
+        )
+    </insert>
+
+    <update id="updateItem" parameterType="com.ruoyi.wms.domain.WmsItem">
+        UPDATE wms_item
+        <set>
+            <if test="itemCode != null and itemCode != ''">item_code = #{itemCode},</if>
+            <if test="itemName != null and itemName != ''">item_name = #{itemName},</if>
+            <if test="styleCode != null and styleCode != ''">style_code = #{styleCode},</if>
+            <if test="color != null and color != ''">color = #{color},</if>
+            <if test="size != null and size != ''">size = #{size},</if>
+            <if test="barcode != null and barcode != ''">barcode = #{barcode},</if>
+            <if test="batchManaged != null">batch_managed = #{batchManaged},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id} AND del_flag = '0'
+    </update>
+
+    <update id="deleteItemById" parameterType="java.lang.Long">
+        UPDATE wms_item SET del_flag = '2'
+        WHERE id = #{id} AND del_flag = '0'
+    </update>
+
+    <update id="deleteItemByIds">
+        UPDATE wms_item SET del_flag = '2'
+        WHERE del_flag = '0' AND id IN
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <select id="countItemCode" resultType="int">
+        SELECT COUNT(*) FROM wms_item
+        WHERE item_code = #{itemCode}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+</mapper>

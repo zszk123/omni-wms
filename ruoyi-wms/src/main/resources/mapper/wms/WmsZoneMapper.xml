@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsZoneMapper">
+    <resultMap id="WmsZoneResult" type="com.ruoyi.wms.domain.WmsZone">
+        <id property="id" column="id"/>
+        <result property="zoneCode" column="zone_code"/>
+        <result property="zoneName" column="zone_name"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="zoneType" column="zone_type"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectZoneVo">
+        SELECT id, zone_code, zone_name, warehouse_id, zone_type, status, create_time, update_time
+        FROM wms_zone
+    </sql>
+
+    <select id="selectZoneById" parameterType="java.lang.Long" resultMap="WmsZoneResult">
+        <include refid="selectZoneVo"/>
+        WHERE id = #{id} AND del_flag = '0'
+    </select>
+
+    <select id="selectZoneList" parameterType="com.ruoyi.wms.domain.WmsZone" resultMap="WmsZoneResult">
+        <include refid="selectZoneVo"/>
+        <where>
+            AND del_flag = '0'
+            <if test="warehouseId != null">AND warehouse_id = #{warehouseId}</if>
+            <if test="zoneCode != null and zoneCode != ''">
+                AND zone_code LIKE CONCAT('%', #{zoneCode}, '%')
+            </if>
+            <if test="zoneName != null and zoneName != ''">
+                AND zone_name LIKE CONCAT('%', #{zoneName}, '%')
+            </if>
+            <if test="zoneType != null">AND zone_type = #{zoneType}</if>
+            <if test="status != null">AND status = #{status}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <insert id="insertZone" parameterType="com.ruoyi.wms.domain.WmsZone" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_zone (
+            zone_code, zone_name, warehouse_id
+            <if test="zoneType != null">, zone_type</if>
+            <if test="status != null">, status</if>
+        ) VALUES (
+            #{zoneCode}, #{zoneName}, #{warehouseId}
+            <if test="zoneType != null">, #{zoneType}</if>
+            <if test="status != null">, #{status}</if>
+        )
+    </insert>
+
+    <update id="updateZone" parameterType="com.ruoyi.wms.domain.WmsZone">
+        UPDATE wms_zone
+        <set>
+            <if test="zoneCode != null and zoneCode != ''">zone_code = #{zoneCode},</if>
+            <if test="zoneName != null and zoneName != ''">zone_name = #{zoneName},</if>
+            <if test="warehouseId != null">warehouse_id = #{warehouseId},</if>
+            <if test="zoneType != null">zone_type = #{zoneType},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id} AND del_flag = '0'
+    </update>
+
+    <update id="deleteZoneById" parameterType="java.lang.Long">
+        UPDATE wms_zone SET del_flag = '2' WHERE id = #{id} AND del_flag = '0'
+    </update>
+
+    <update id="deleteZoneByIds">
+        UPDATE wms_zone SET del_flag = '2' WHERE del_flag = '0' AND id IN
+        <foreach item="id" collection="array" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <select id="countZoneCode" resultType="int">
+        SELECT COUNT(*) FROM wms_zone WHERE zone_code = #{zoneCode}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <select id="countZoneByWarehouseId" parameterType="java.lang.Long" resultType="int">
+        SELECT COUNT(*) FROM wms_zone WHERE warehouse_id = #{warehouseId} AND del_flag = '0'
+    </select>
+</mapper>

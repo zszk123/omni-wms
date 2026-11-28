@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsLocationMapper">
+    <resultMap id="WmsLocationResult" type="com.ruoyi.wms.domain.WmsLocation">
+        <id property="id" column="id"/>
+        <result property="locationCode" column="location_code"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="zoneId" column="zone_id"/>
+        <result property="maxVolume" column="max_volume"/>
+        <result property="maxWeight" column="max_weight"/>
+        <result property="occupiedFlag" column="occupied_flag"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectLocationVo">
+        SELECT id, location_code, warehouse_id, zone_id, max_volume, max_weight,
+               occupied_flag, status, create_time, update_time
+        FROM wms_location
+    </sql>
+
+    <select id="selectLocationById" parameterType="java.lang.Long" resultMap="WmsLocationResult">
+        <include refid="selectLocationVo"/>
+        WHERE id = #{id} AND del_flag = '0'
+    </select>
+
+    <select id="selectLocationList" parameterType="com.ruoyi.wms.domain.WmsLocation" resultMap="WmsLocationResult">
+        <include refid="selectLocationVo"/>
+        <where>
+            AND del_flag = '0'
+            <if test="warehouseId != null">AND warehouse_id = #{warehouseId}</if>
+            <if test="zoneId != null">AND zone_id = #{zoneId}</if>
+            <if test="locationCode != null and locationCode != ''">
+                AND location_code LIKE CONCAT('%', #{locationCode}, '%')
+            </if>
+            <if test="occupiedFlag != null">AND occupied_flag = #{occupiedFlag}</if>
+            <if test="status != null">AND status = #{status}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <insert id="insertLocation" parameterType="com.ruoyi.wms.domain.WmsLocation" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_location (
+            location_code, warehouse_id, zone_id
+            <if test="maxVolume != null">, max_volume</if>
+            <if test="maxWeight != null">, max_weight</if>
+            <if test="status != null">, status</if>
+        ) VALUES (
+            #{locationCode}, #{warehouseId}, #{zoneId}
+            <if test="maxVolume != null">, #{maxVolume}</if>
+            <if test="maxWeight != null">, #{maxWeight}</if>
+            <if test="status != null">, #{status}</if>
+        )
+    </insert>
+
+    <update id="updateLocation" parameterType="com.ruoyi.wms.domain.WmsLocation">
+        UPDATE wms_location
+        <set>
+            <if test="locationCode != null and locationCode != ''">location_code = #{locationCode},</if>
+            <if test="warehouseId != null">warehouse_id = #{warehouseId},</if>
+            <if test="zoneId != null">zone_id = #{zoneId},</if>
+            <if test="maxVolume != null">max_volume = #{maxVolume},</if>
+            <if test="maxWeight != null">max_weight = #{maxWeight},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id} AND del_flag = '0'
+    </update>
+
+    <update id="deleteLocationById" parameterType="java.lang.Long">
+        UPDATE wms_location SET del_flag = '2' WHERE id = #{id} AND del_flag = '0'
+    </update>
+
+    <update id="deleteLocationByIds">
+        UPDATE wms_location SET del_flag = '2' WHERE del_flag = '0' AND id IN
+        <foreach item="id" collection="array" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <select id="countLocationCode" resultType="int">
+        SELECT COUNT(*) FROM wms_location WHERE location_code = #{locationCode}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <select id="countLocationByZoneId" parameterType="java.lang.Long" resultType="int">
+        SELECT COUNT(*) FROM wms_location WHERE zone_id = #{zoneId} AND del_flag = '0'
+    </select>
+
+    <update id="updateLocationStatus">
+        UPDATE wms_location SET status = #{status}
+        WHERE id = #{id} AND del_flag = '0'
+    </update>
+</mapper>
