@@ -3,11 +3,13 @@ package com.ruoyi.wms.service.impl;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.wms.domain.WmsStock;
 import com.ruoyi.wms.domain.WmsStockLog;
+import com.ruoyi.wms.domain.dto.WmsStockAdjustCommand;
 import com.ruoyi.wms.domain.dto.WmsStockAllocateCommand;
 import com.ruoyi.wms.domain.dto.WmsStockAllocateItem;
 import com.ruoyi.wms.domain.dto.WmsStockAllocation;
 import com.ruoyi.wms.domain.dto.WmsStockAllocationResult;
 import com.ruoyi.wms.domain.dto.WmsStockChangeCommand;
+import com.ruoyi.wms.domain.dto.WmsStockMoveCommand;
 import com.ruoyi.wms.domain.dto.WmsStockShortage;
 import com.ruoyi.wms.mapper.WmsStockLogMapper;
 import com.ruoyi.wms.mapper.WmsStockMapper;
@@ -31,6 +33,14 @@ public class WmsStockServiceImpl implements IWmsStockService {
     private static final int CHANGE_TYPE_INCREASE = 1;
     /** 发货出库流水类型 */
     private static final int CHANGE_TYPE_SHIP = 2;
+    /** 移库转出流水类型 */
+    private static final int CHANGE_TYPE_MOVE_OUT = 3;
+    /** 移库转入流水类型 */
+    private static final int CHANGE_TYPE_MOVE_IN = 4;
+    /** 盘盈流水类型 */
+    private static final int CHANGE_TYPE_PROFIT = 5;
+    /** 盘亏流水类型 */
+    private static final int CHANGE_TYPE_LOSS = 6;
     /** 正常库存状态 */
     private static final int STOCK_STATUS_NORMAL = 1;
 
@@ -163,6 +173,101 @@ public class WmsStockServiceImpl implements IWmsStockService {
     }
 
     @Override
+    @Transactional
+    public void move(WmsStockMoveCommand command) {
+        validateMoveCommand(command);
+        String batchNo = normalizeBatch(command.getBatchNo());
+
+        // 双向移库统一按库位编码加锁，避免相反方向移库形成循环等待
+        String firstLocation = command.getFromLocation().compareTo(command.getToLocation()) < 0
+                ? command.getFromLocation() : command.getToLocation();
+        String secondLocation = firstLocation.equals(command.getFromLocation())
+                ? command.getToLocation() : command.getFromLocation();
+        WmsStock first = stockMapper.selectForUpdate(command.getWarehouseId(), firstLocation,
+                command.getItemId(), batchNo);
+        WmsStock second = stockMapper.selectForUpdate(command.getWarehouseId(), secondLocation,
+                command.getItemId(), batchNo);
+        WmsStock source = firstLocation.equals(command.getFromLocation()) ? first : second;
+        WmsStock target = firstLocation.equals(command.getToLocation()) ? first : second;
+
+        if (source == null) {
+            throw new ServiceException("原库位库存不存在");
+        }
+        if (!Integer.valueOf(STOCK_STATUS_NORMAL).equals(source.getStockStatus())) {
+            throw new ServiceException("原库位库存已冻结");
+        }
+        if (target != null && !Integer.valueOf(STOCK_STATUS_NORMAL).equals(target.getStockStatus())) {
+            throw new ServiceException("目标库位库存已冻结");
+        }
+        if (source.getQty() - source.getLockedQty() < command.getQty()) {
+            throw new ServiceException("原库位可用库存不足");
+        }
+        if (stockMapper.decreaseMoveQty(source.getId(), command.getQty()) != 1) {
+            throw new ServiceException("原库位库存扣减失败");
+        }
+
+        int sourceBeforeQty = source.getQty();
+        source.setQty(sourceBeforeQty - command.getQty());
+        int targetBeforeQty = target == null ? 0 : target.getQty();
+        if (target == null) {
+            target = new WmsStock();
+            target.setWarehouseId(command.getWarehouseId());
+            target.setLocationCode(command.getToLocation());
+            target.setItemId(command.getItemId());
+            target.setBatchNo(batchNo);
+            target.setQty(command.getQty());
+            target.setLockedQty(0);
+            target.setStockStatus(STOCK_STATUS_NORMAL);
+            if (stockMapper.insertStock(target) != 1) {
+                throw new ServiceException("目标库位库存新增失败");
+            }
+        } else {
+            if (stockMapper.increaseQty(target.getId(), command.getQty()) != 1) {
+                throw new ServiceException("目标库位库存更新失败");
+            }
+            target.setQty(targetBeforeQty + command.getQty());
+        }
+
+        stockLogMapper.insertStockLog(buildStockLog(command.getWarehouseId(), command.getFromLocation(),
+                command.getItemId(), batchNo, CHANGE_TYPE_MOVE_OUT, -command.getQty(), sourceBeforeQty,
+                source.getQty(), command.getBizNo(), command.getOperator()));
+        stockLogMapper.insertStockLog(buildStockLog(command.getWarehouseId(), command.getToLocation(),
+                command.getItemId(), batchNo, CHANGE_TYPE_MOVE_IN, command.getQty(), targetBeforeQty,
+                target.getQty(), command.getBizNo(), command.getOperator()));
+    }
+
+    @Override
+    @Transactional
+    public void adjust(WmsStockAdjustCommand command) {
+        validateAdjustCommand(command);
+        String batchNo = normalizeBatch(command.getBatchNo());
+        WmsStock stock = stockMapper.selectForUpdate(command.getWarehouseId(), command.getLocationCode(),
+                command.getItemId(), batchNo);
+        if (stock == null) {
+            throw new ServiceException("盘点库存不存在");
+        }
+        if (!stock.getQty().equals(command.getBookQty())) {
+            throw new ServiceException("账面库存已发生变化，请重新盘点");
+        }
+        if (stock.getLockedQty() > command.getActualQty()) {
+            throw new ServiceException("实盘数量小于已锁定数量，请先释放出库预占");
+        }
+        int diffQty = command.getActualQty() - command.getBookQty();
+        if (diffQty == 0) {
+            return;
+        }
+        if (stockMapper.updateActualQty(stock.getId(), command.getBookQty(), command.getActualQty()) != 1) {
+            throw new ServiceException("盘点库存调整失败");
+        }
+
+        int changeType = diffQty > 0 ? CHANGE_TYPE_PROFIT : CHANGE_TYPE_LOSS;
+        stockLogMapper.insertStockLog(buildStockLog(command.getWarehouseId(), command.getLocationCode(),
+                command.getItemId(), batchNo, changeType, diffQty, command.getBookQty(),
+                command.getActualQty(), command.getBizNo(), command.getOperator()));
+        stock.setQty(command.getActualQty());
+    }
+
+    @Override
     public List<WmsStock> selectStockList(WmsStock query) {
         return stockMapper.selectStockList(query);
     }
@@ -253,6 +358,49 @@ public class WmsStockServiceImpl implements IWmsStockService {
             throw new ServiceException("业务单号不能为空");
         }
         validatePositiveQty(command.getQty());
+    }
+
+    /** 校验移库命令的库存维度、业务单号和数量 */
+    private void validateMoveCommand(WmsStockMoveCommand command) {
+        if (command == null) {
+            throw new ServiceException("移库命令不能为空");
+        }
+        validateWarehouseId(command.getWarehouseId());
+        if (command.getItemId() == null) {
+            throw new ServiceException("物料ID不能为空");
+        }
+        if (command.getFromLocation() == null || command.getFromLocation().isBlank()
+                || command.getToLocation() == null || command.getToLocation().isBlank()) {
+            throw new ServiceException("原库位和目标库位不能为空");
+        }
+        if (command.getFromLocation().equals(command.getToLocation())) {
+            throw new ServiceException("原库位和目标库位不能相同");
+        }
+        if (command.getBizNo() == null || command.getBizNo().isBlank()) {
+            throw new ServiceException("移库单号不能为空");
+        }
+        validatePositiveQty(command.getQty());
+    }
+
+    /** 校验盘点调整命令及账实数量 */
+    private void validateAdjustCommand(WmsStockAdjustCommand command) {
+        if (command == null) {
+            throw new ServiceException("盘点调整命令不能为空");
+        }
+        validateWarehouseId(command.getWarehouseId());
+        if (command.getLocationCode() == null || command.getLocationCode().isBlank()) {
+            throw new ServiceException("库位编码不能为空");
+        }
+        if (command.getItemId() == null) {
+            throw new ServiceException("物料ID不能为空");
+        }
+        if (command.getBookQty() == null || command.getBookQty() < 0
+                || command.getActualQty() == null || command.getActualQty() < 0) {
+            throw new ServiceException("账面数量和实盘数量不能小于0");
+        }
+        if (command.getBizNo() == null || command.getBizNo().isBlank()) {
+            throw new ServiceException("盘点单号不能为空");
+        }
     }
 
     private void validateAllocations(List<WmsStockAllocation> allocations) {

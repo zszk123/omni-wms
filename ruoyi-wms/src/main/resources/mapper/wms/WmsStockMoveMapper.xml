@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsStockMoveMapper">
+
+    <resultMap id="WmsStockMoveResult" type="com.ruoyi.wms.domain.WmsStockMove">
+        <id property="id" column="id"/>
+        <result property="moveNo" column="move_no"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="itemId" column="item_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="fromLocation" column="from_location"/>
+        <result property="toLocation" column="to_location"/>
+        <result property="moveQty" column="move_qty"/>
+        <result property="moveUser" column="move_user"/>
+        <result property="moveTime" column="move_time"/>
+    </resultMap>
+
+    <sql id="selectStockMoveVo">
+        SELECT id, move_no, warehouse_id, item_id, batch_no, from_location,
+               to_location, move_qty, move_user, move_time
+        FROM wms_stock_move
+    </sql>
+
+    <insert id="insertStockMove" parameterType="com.ruoyi.wms.domain.WmsStockMove"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_stock_move (
+            move_no, warehouse_id, item_id, batch_no, from_location,
+            to_location, move_qty, move_user, move_time
+        ) VALUES (
+            #{moveNo}, #{warehouseId}, #{itemId}, #{batchNo}, #{fromLocation},
+            #{toLocation}, #{moveQty}, #{moveUser}, #{moveTime}
+        )
+    </insert>
+
+    <select id="selectStockMoveById" parameterType="java.lang.Long" resultMap="WmsStockMoveResult">
+        <include refid="selectStockMoveVo"/>
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectStockMoveList" parameterType="com.ruoyi.wms.domain.WmsStockMove"
+            resultMap="WmsStockMoveResult">
+        <include refid="selectStockMoveVo"/>
+        <where>
+            <if test="moveNo != null and moveNo != ''">
+                AND move_no LIKE CONCAT('%', #{moveNo}, '%')
+            </if>
+            <if test="warehouseId != null">AND warehouse_id = #{warehouseId}</if>
+            <if test="itemId != null">AND item_id = #{itemId}</if>
+            <if test="fromLocation != null and fromLocation != ''">
+                AND from_location = #{fromLocation}
+            </if>
+            <if test="toLocation != null and toLocation != ''">
+                AND to_location = #{toLocation}
+            </if>
+            <if test="batchNo != null and batchNo != ''">AND batch_no = #{batchNo}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+</mapper>

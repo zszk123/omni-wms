@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsInventoryDetailMapper">
+
+    <resultMap id="WmsInventoryDetailResult" type="com.ruoyi.wms.domain.WmsInventoryDetail">
+        <id property="id" column="id"/>
+        <result property="planNo" column="plan_no"/>
+        <result property="locationCode" column="location_code"/>
+        <result property="itemId" column="item_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="bookQty" column="book_qty"/>
+        <result property="actualQty" column="actual_qty"/>
+        <result property="diffQty" column="diff_qty"/>
+        <result property="inventoryUser" column="inventory_user"/>
+        <result property="inventoryTime" column="inventory_time"/>
+        <result property="reason" column="reason"/>
+        <result property="handler" column="handler"/>
+        <result property="handleTime" column="handle_time"/>
+        <result property="status" column="status"/>
+    </resultMap>
+
+    <sql id="selectDetailVo">
+        SELECT id, plan_no, location_code, item_id, batch_no, book_qty, actual_qty, diff_qty,
+               inventory_user, inventory_time, reason, handler, handle_time, status
+        FROM wms_inventory_detail
+    </sql>
+
+    <insert id="batchInsertDetails">
+        INSERT INTO wms_inventory_detail (plan_no, location_code, item_id, batch_no, book_qty, status)
+        VALUES
+        <foreach collection="details" item="detail" separator=",">
+            (#{detail.planNo}, #{detail.locationCode}, #{detail.itemId}, #{detail.batchNo},
+             #{detail.bookQty}, #{detail.status})
+        </foreach>
+    </insert>
+
+    <select id="selectDetailsByPlanNo" parameterType="java.lang.String" resultMap="WmsInventoryDetailResult">
+        <include refid="selectDetailVo"/>
+        WHERE plan_no = #{planNo}
+        ORDER BY location_code ASC, item_id ASC, batch_no ASC
+    </select>
+
+    <select id="selectDetailByIdForUpdate" parameterType="java.lang.Long" resultMap="WmsInventoryDetailResult">
+        <include refid="selectDetailVo"/>
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="countByPlanNoAndStatus" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM wms_inventory_detail
+        WHERE plan_no = #{planNo} AND status = #{status}
+    </select>
+
+    <select id="countDiffByPlanNo" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM wms_inventory_detail
+        WHERE plan_no = #{planNo} AND status = 2 AND actual_qty &lt;&gt; book_qty
+    </select>
+
+    <update id="submitDetail">
+        UPDATE wms_inventory_detail
+        SET actual_qty = #{actualQty}, reason = #{reason}, inventory_user = #{inventoryUser},
+            inventory_time = #{inventoryTime}, status = 2
+        WHERE id = #{id} AND status = 1
+    </update>
+
+    <update id="adjustDetail">
+        UPDATE wms_inventory_detail
+        SET handler = #{handler}, handle_time = #{handleTime}, status = 3
+        WHERE id = #{id} AND status = 2
+    </update>
+
+    <update id="updateStatusByPlanNo">
+        UPDATE wms_inventory_detail
+        SET status = #{toStatus}
+        WHERE plan_no = #{planNo} AND status = #{fromStatus}
+    </update>
+</mapper>

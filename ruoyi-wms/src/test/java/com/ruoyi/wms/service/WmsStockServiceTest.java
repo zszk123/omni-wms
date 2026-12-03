@@ -8,6 +8,8 @@ import com.ruoyi.wms.domain.dto.WmsStockAllocateItem;
 import com.ruoyi.wms.domain.dto.WmsStockAllocation;
 import com.ruoyi.wms.domain.dto.WmsStockAllocationResult;
 import com.ruoyi.wms.domain.dto.WmsStockChangeCommand;
+import com.ruoyi.wms.domain.dto.WmsStockAdjustCommand;
+import com.ruoyi.wms.domain.dto.WmsStockMoveCommand;
 import com.ruoyi.wms.domain.dto.WmsStockShortage;
 import com.ruoyi.wms.mapper.WmsStockLogMapper;
 import com.ruoyi.wms.mapper.WmsStockMapper;
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -29,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -275,6 +279,199 @@ class WmsStockServiceTest {
                 () -> stockService.ship(1L, "CK001", List.of(allocation(101L, 2L, "", "A", 2)), "worker"));
 
         verify(stockLogMapper, never()).insertStockLog(any());
+    }
+
+    @Test
+    void moveLocksLocationsInCodeOrderAndWritesBidirectionalLogs() {
+        // 原库位编码大于目标库位时，仍须先锁编码较小的库位，避免反向移库互相等待
+        WmsStockMoveCommand command = moveCommand("WH01-B-001", "WH01-A-001", 2);
+        WmsStock source = stock(10L, 2L, "", "WH01-B-001", 5, 1);
+        WmsStock target = stock(11L, 2L, "", "WH01-A-001", 3, 0);
+        when(stockMapper.selectForUpdate(1L, "WH01-A-001", 2L, "")).thenReturn(target);
+        when(stockMapper.selectForUpdate(1L, "WH01-B-001", 2L, "")).thenReturn(source);
+        when(stockMapper.decreaseMoveQty(10L, 2)).thenReturn(1);
+        when(stockMapper.increaseQty(11L, 2)).thenReturn(1);
+
+        stockService.move(command);
+
+        assertEquals(3, source.getQty());
+        assertEquals(1, source.getLockedQty());
+        assertEquals(5, target.getQty());
+        InOrder lockOrder = inOrder(stockMapper);
+        lockOrder.verify(stockMapper).selectForUpdate(1L, "WH01-A-001", 2L, "");
+        lockOrder.verify(stockMapper).selectForUpdate(1L, "WH01-B-001", 2L, "");
+        verify(stockLogMapper).insertStockLog(argThat(log ->
+                log.getChangeType() == 3 && log.getChangeQty() == -2
+                        && "WH01-B-001".equals(log.getLocationCode())
+                        && log.getBeforeQty() == 5 && log.getAfterQty() == 3
+                        && "YK001".equals(log.getBizNo()) && "worker".equals(log.getCreateBy())));
+        verify(stockLogMapper).insertStockLog(argThat(log ->
+                log.getChangeType() == 4 && log.getChangeQty() == 2
+                        && "WH01-A-001".equals(log.getLocationCode())
+                        && log.getBeforeQty() == 3 && log.getAfterQty() == 5));
+    }
+
+    @Test
+    void moveCreatesTargetStockWhenNotExists() {
+        WmsStockMoveCommand command = moveCommand("WH01-A-001", "WH01-A-002", 2);
+        when(stockMapper.selectForUpdate(1L, "WH01-A-001", 2L, ""))
+                .thenReturn(stock(10L, 2L, "", "WH01-A-001", 5, 0));
+        when(stockMapper.selectForUpdate(1L, "WH01-A-002", 2L, "")).thenReturn(null);
+        when(stockMapper.decreaseMoveQty(10L, 2)).thenReturn(1);
+        when(stockMapper.insertStock(any(WmsStock.class))).thenReturn(1);
+
+        stockService.move(command);
+
+        verify(stockMapper).insertStock(argThat(stock ->
+                "WH01-A-002".equals(stock.getLocationCode()) && stock.getQty() == 2
+                        && stock.getLockedQty() == 0 && stock.getStockStatus() == 1));
+        verify(stockLogMapper).insertStockLog(argThat(log ->
+                log.getChangeType() == 4 && log.getBeforeQty() == 0 && log.getAfterQty() == 2));
+    }
+
+    @Test
+    void moveRejectsMissingSourceStock() {
+        WmsStockMoveCommand command = moveCommand("WH01-A-001", "WH01-A-002", 2);
+        when(stockMapper.selectForUpdate(1L, "WH01-A-001", 2L, "")).thenReturn(null);
+        when(stockMapper.selectForUpdate(1L, "WH01-A-002", 2L, ""))
+                .thenReturn(stock(11L, 2L, "", "WH01-A-002", 0, 0));
+
+        ServiceException exception = assertThrows(ServiceException.class, () -> stockService.move(command));
+
+        assertEquals("原库位库存不存在", exception.getMessage());
+        verify(stockMapper, never()).decreaseMoveQty(any(), any());
+        verifyNoInteractions(stockLogMapper);
+    }
+
+    @Test
+    void moveRejectsInsufficientAvailableQty() {
+        WmsStockMoveCommand command = moveCommand("WH01-A-001", "WH01-A-002", 3);
+        when(stockMapper.selectForUpdate(1L, "WH01-A-001", 2L, ""))
+                .thenReturn(stock(10L, 2L, "", "WH01-A-001", 5, 3));
+        when(stockMapper.selectForUpdate(1L, "WH01-A-002", 2L, "")).thenReturn(null);
+
+        ServiceException exception = assertThrows(ServiceException.class, () -> stockService.move(command));
+
+        assertEquals("原库位可用库存不足", exception.getMessage());
+        verify(stockMapper, never()).decreaseMoveQty(any(), any());
+        verifyNoInteractions(stockLogMapper);
+    }
+
+    @Test
+    void moveRejectsFailedSourceDecreaseWithoutWritingLog() {
+        WmsStockMoveCommand command = moveCommand("WH01-A-001", "WH01-A-002", 2);
+        when(stockMapper.selectForUpdate(1L, "WH01-A-001", 2L, ""))
+                .thenReturn(stock(10L, 2L, "", "WH01-A-001", 5, 0));
+        when(stockMapper.selectForUpdate(1L, "WH01-A-002", 2L, "")).thenReturn(null);
+        when(stockMapper.decreaseMoveQty(10L, 2)).thenReturn(0);
+
+        assertThrows(ServiceException.class, () -> stockService.move(command));
+
+        verifyNoInteractions(stockLogMapper);
+    }
+
+    @Test
+    void moveRejectsSameLocationWithoutQuerying() {
+        WmsStockMoveCommand command = moveCommand("WH01-A-001", "WH01-A-001", 2);
+
+        assertThrows(ServiceException.class, () -> stockService.move(command));
+
+        verifyNoInteractions(stockMapper, stockLogMapper);
+    }
+
+    @Test
+    void adjustRaisesQtyAndWritesProfitLog() {
+        WmsStockAdjustCommand command = adjustCommand(5, 8);
+        WmsStock stock = stock(10L, 2L, "", "WH01-A-001", 5, 2);
+        when(stockMapper.selectForUpdate(1L, "WH01-A-001", 2L, "")).thenReturn(stock);
+        when(stockMapper.updateActualQty(10L, 5, 8)).thenReturn(1);
+
+        stockService.adjust(command);
+
+        assertEquals(8, stock.getQty());
+        verify(stockLogMapper).insertStockLog(argThat(log ->
+                log.getChangeType() == 5 && log.getChangeQty() == 3
+                        && log.getBeforeQty() == 5 && log.getAfterQty() == 8
+                        && "PD001".equals(log.getBizNo()) && "worker".equals(log.getCreateBy())));
+    }
+
+    @Test
+    void adjustLowersQtyAndWritesLossLog() {
+        WmsStockAdjustCommand command = adjustCommand(5, 3);
+        WmsStock stock = stock(10L, 2L, "", "WH01-A-001", 5, 2);
+        when(stockMapper.selectForUpdate(1L, "WH01-A-001", 2L, "")).thenReturn(stock);
+        when(stockMapper.updateActualQty(10L, 5, 3)).thenReturn(1);
+
+        stockService.adjust(command);
+
+        assertEquals(3, stock.getQty());
+        verify(stockLogMapper).insertStockLog(argThat(log ->
+                log.getChangeType() == 6 && log.getChangeQty() == -2
+                        && log.getBeforeQty() == 5 && log.getAfterQty() == 3));
+    }
+
+    @Test
+    void adjustSkipsUpdateWhenNoDiff() {
+        WmsStockAdjustCommand command = adjustCommand(5, 5);
+        when(stockMapper.selectForUpdate(1L, "WH01-A-001", 2L, ""))
+                .thenReturn(stock(10L, 2L, "", "WH01-A-001", 5, 2));
+
+        stockService.adjust(command);
+
+        verify(stockMapper, never()).updateActualQty(any(), any(), any());
+        verifyNoInteractions(stockLogMapper);
+    }
+
+    @Test
+    void adjustRejectsWhenBookQtyChanged() {
+        WmsStockAdjustCommand command = adjustCommand(5, 3);
+        when(stockMapper.selectForUpdate(1L, "WH01-A-001", 2L, ""))
+                .thenReturn(stock(10L, 2L, "", "WH01-A-001", 6, 2));
+
+        ServiceException exception = assertThrows(ServiceException.class, () -> stockService.adjust(command));
+
+        assertEquals("账面库存已发生变化，请重新盘点", exception.getMessage());
+        verify(stockMapper, never()).updateActualQty(any(), any(), any());
+        verifyNoInteractions(stockLogMapper);
+    }
+
+    @Test
+    void adjustRejectsWhenActualQtyBelowLockedQty() {
+        WmsStockAdjustCommand command = adjustCommand(5, 1);
+        when(stockMapper.selectForUpdate(1L, "WH01-A-001", 2L, ""))
+                .thenReturn(stock(10L, 2L, "", "WH01-A-001", 5, 2));
+
+        ServiceException exception = assertThrows(ServiceException.class, () -> stockService.adjust(command));
+
+        assertEquals("实盘数量小于已锁定数量，请先释放出库预占", exception.getMessage());
+        verify(stockMapper, never()).updateActualQty(any(), any(), any());
+        verifyNoInteractions(stockLogMapper);
+    }
+
+    private static WmsStockMoveCommand moveCommand(String fromLocation, String toLocation, int qty) {
+        WmsStockMoveCommand command = new WmsStockMoveCommand();
+        command.setWarehouseId(1L);
+        command.setItemId(2L);
+        command.setBatchNo("");
+        command.setFromLocation(fromLocation);
+        command.setToLocation(toLocation);
+        command.setQty(qty);
+        command.setBizNo("YK001");
+        command.setOperator("worker");
+        return command;
+    }
+
+    private static WmsStockAdjustCommand adjustCommand(int bookQty, int actualQty) {
+        WmsStockAdjustCommand command = new WmsStockAdjustCommand();
+        command.setWarehouseId(1L);
+        command.setLocationCode("WH01-A-001");
+        command.setItemId(2L);
+        command.setBatchNo("");
+        command.setBookQty(bookQty);
+        command.setActualQty(actualQty);
+        command.setBizNo("PD001");
+        command.setOperator("worker");
+        return command;
     }
 
     private static WmsStockChangeCommand changeCommand(int qty) {

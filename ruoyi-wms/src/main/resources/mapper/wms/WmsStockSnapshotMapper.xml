@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsStockSnapshotMapper">
+
+    <resultMap id="WmsStockSnapshotResult" type="com.ruoyi.wms.domain.WmsStockSnapshot">
+        <id property="id" column="id"/>
+        <result property="snapshotDate" column="snapshot_date"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="locationCode" column="location_code"/>
+        <result property="itemId" column="item_id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="qty" column="qty"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <sql id="selectStockSnapshotVo">
+        SELECT id, snapshot_date, warehouse_id, location_code, item_id, batch_no, qty, create_time
+        FROM wms_stock_snapshot
+    </sql>
+
+    <insert id="insertOrUpdateFromStock">
+        INSERT INTO wms_stock_snapshot (snapshot_date, warehouse_id, location_code, item_id, batch_no, qty)
+        SELECT #{snapshotDate}, warehouse_id, location_code, item_id, batch_no, qty
+        FROM wms_stock
+        ON DUPLICATE KEY UPDATE qty = VALUES(qty)
+    </insert>
+
+    <select id="selectStockSnapshotById" parameterType="java.lang.Long" resultMap="WmsStockSnapshotResult">
+        <include refid="selectStockSnapshotVo"/>
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectStockSnapshotList" parameterType="com.ruoyi.wms.domain.WmsStockSnapshot"
+            resultMap="WmsStockSnapshotResult">
+        <include refid="selectStockSnapshotVo"/>
+        <where>
+            <if test="snapshotDate != null">AND snapshot_date = #{snapshotDate}</if>
+            <if test="warehouseId != null">AND warehouse_id = #{warehouseId}</if>
+            <if test="locationCode != null and locationCode != ''">
+                AND location_code LIKE CONCAT('%', #{locationCode}, '%')
+            </if>
+            <if test="itemId != null">AND item_id = #{itemId}</if>
+            <if test="batchNo != null and batchNo != ''">AND batch_no = #{batchNo}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+</mapper>

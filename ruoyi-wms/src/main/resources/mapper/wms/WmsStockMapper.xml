@@ -74,6 +74,16 @@
         FOR UPDATE
     </select>
 
+    <select id="selectByLocationPrefixForUpdate" resultMap="WmsStockResult">
+        <include refid="selectStockVo"/>
+        WHERE warehouse_id = #{warehouseId}
+        <if test="locationPrefix != null and locationPrefix != ''">
+            AND location_code LIKE CONCAT(#{locationPrefix}, '%')
+        </if>
+        ORDER BY id ASC
+        FOR UPDATE
+    </select>
+
     <update id="increaseQty">
         UPDATE wms_stock
         SET qty = qty + #{qty}
@@ -96,5 +106,17 @@
         UPDATE wms_stock
         SET qty = qty - #{qty}, locked_qty = locked_qty - #{qty}
         WHERE id = #{id} AND qty &gt;= #{qty} AND locked_qty &gt;= #{qty}
+    </update>
+
+    <update id="decreaseMoveQty">
+        UPDATE wms_stock
+        SET qty = qty - #{qty}
+        WHERE id = #{id} AND stock_status = 1 AND qty - locked_qty &gt;= #{qty}
+    </update>
+
+    <update id="updateActualQty">
+        UPDATE wms_stock
+        SET qty = #{actualQty}
+        WHERE id = #{id} AND qty = #{bookQty} AND locked_qty &lt;= #{actualQty}
     </update>
 </mapper>

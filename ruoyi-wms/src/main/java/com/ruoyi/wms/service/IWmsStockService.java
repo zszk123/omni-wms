@@ -5,7 +5,9 @@ import com.ruoyi.wms.domain.WmsStockLog;
 import com.ruoyi.wms.domain.dto.WmsStockAllocateCommand;
 import com.ruoyi.wms.domain.dto.WmsStockAllocation;
 import com.ruoyi.wms.domain.dto.WmsStockAllocationResult;
+import com.ruoyi.wms.domain.dto.WmsStockAdjustCommand;
 import com.ruoyi.wms.domain.dto.WmsStockChangeCommand;
+import com.ruoyi.wms.domain.dto.WmsStockMoveCommand;
 
 import java.util.List;
 
@@ -47,6 +49,20 @@ public interface IWmsStockService {
      * @param operator 操作人
      */
     void ship(Long warehouseId, String orderNo, List<WmsStockAllocation> allocations, String operator);
+
+    /**
+     * 在同一仓库内执行移库并写入转出、转入流水
+     *
+     * @param command 移库命令
+     */
+    void move(WmsStockMoveCommand command);
+
+    /**
+     * 按盘点结果调整库存并写入盘盈或盘亏流水
+     *
+     * @param command 盘点调整命令
+     */
+    void adjust(WmsStockAdjustCommand command);
 
     /**
      * 查询库存列表

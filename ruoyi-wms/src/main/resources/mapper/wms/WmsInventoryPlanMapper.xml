@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.wms.mapper.WmsInventoryPlanMapper">
+
+    <resultMap id="WmsInventoryPlanResult" type="com.ruoyi.wms.domain.WmsInventoryPlan">
+        <id property="id" column="id"/>
+        <result property="planNo" column="plan_no"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="planType" column="plan_type"/>
+        <result property="blindFlag" column="blind_flag"/>
+        <result property="scopePrefix" column="scope_prefix"/>
+        <result property="status" column="status"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="finishTime" column="finish_time"/>
+    </resultMap>
+
+    <sql id="selectPlanVo">
+        SELECT id, plan_no, warehouse_id, plan_type, blind_flag, scope_prefix, status,
+               create_by, create_time, finish_time
+        FROM wms_inventory_plan
+    </sql>
+
+    <insert id="insertPlan" parameterType="com.ruoyi.wms.domain.WmsInventoryPlan"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO wms_inventory_plan (
+            plan_no, warehouse_id, plan_type, blind_flag, scope_prefix, status, create_by
+        ) VALUES (
+            #{planNo}, #{warehouseId}, #{planType}, #{blindFlag}, #{scopePrefix}, #{status}, #{createBy}
+        )
+    </insert>
+
+    <select id="selectPlanById" parameterType="java.lang.Long" resultMap="WmsInventoryPlanResult">
+        <include refid="selectPlanVo"/>
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectPlanByNoForUpdate" parameterType="java.lang.String" resultMap="WmsInventoryPlanResult">
+        <include refid="selectPlanVo"/>
+        WHERE plan_no = #{planNo}
+        FOR UPDATE
+    </select>
+
+    <select id="selectPlanList" parameterType="com.ruoyi.wms.domain.WmsInventoryPlan"
+            resultMap="WmsInventoryPlanResult">
+        <include refid="selectPlanVo"/>
+        <where>
+            <if test="planNo != null and planNo != ''">
+                AND plan_no LIKE CONCAT('%', #{planNo}, '%')
+            </if>
+            <if test="warehouseId != null">AND warehouse_id = #{warehouseId}</if>
+            <if test="planType != null">AND plan_type = #{planType}</if>
+            <if test="status != null">AND status = #{status}</if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <update id="updatePlanStatus">
+        UPDATE wms_inventory_plan
+        SET status = #{toStatus}
+        WHERE plan_no = #{planNo} AND status = #{fromStatus}
+    </update>
+
+    <update id="finishPlan">
+        UPDATE wms_inventory_plan
+        SET status = 3, finish_time = #{finishTime}
+        WHERE plan_no = #{planNo} AND status = 2
+    </update>
+</mapper>

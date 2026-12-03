@@ -59,6 +59,16 @@ public interface WmsStockMapper {
             @Param("itemId") Long itemId, @Param("batchNo") String batchNo);
 
     /**
+     * 查询盘点范围内的库存并锁定记录，供盘点开始时生成账面数量快照
+     *
+     * @param warehouseId 仓库ID
+     * @param locationPrefix 库位编码前缀，空串表示全仓
+     * @return 范围内库存列表
+     */
+    List<WmsStock> selectByLocationPrefixForUpdate(@Param("warehouseId") Long warehouseId,
+            @Param("locationPrefix") String locationPrefix);
+
+    /**
      * 增加库存总数量
      *
      * @param id 库存ID
@@ -93,4 +103,24 @@ public interface WmsStockMapper {
      * @return 受影响行数
      */
     int decreaseShippedQty(@Param("id") Long id, @Param("qty") Integer qty);
+
+    /**
+     * 移库时扣减原库位可用库存，不修改锁定数量
+     *
+     * @param id 库存ID
+     * @param qty 移库数量
+     * @return 受影响行数
+     */
+    int decreaseMoveQty(@Param("id") Long id, @Param("qty") Integer qty);
+
+    /**
+     * 按盘点结果调整库存，防止使用过期账面量或造成锁定量大于库存量
+     *
+     * @param id 库存ID
+     * @param bookQty 盘点开始时的账面数量
+     * @param actualQty 实盘数量
+     * @return 受影响行数
+     */
+    int updateActualQty(@Param("id") Long id, @Param("bookQty") Integer bookQty,
+            @Param("actualQty") Integer actualQty);
 }
